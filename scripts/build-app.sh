@@ -40,6 +40,7 @@ else
     cp "${binaries[0]}" "$app/Contents/MacOS/KioskBrowser"
 fi
 cp Resources/Info.plist "$app/Contents/Info.plist"
+cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 codesign --force --sign - "$app"
 echo "Built: $app"

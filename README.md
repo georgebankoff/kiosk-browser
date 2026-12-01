@@ -1,5 +1,7 @@
 # Kiosk Browser
 
+<img src="Resources/AppIcon.png" alt="Kiosk Browser icon" width="96">
+
 A native macOS practice browser built with Swift, AppKit, and WKWebView. No Electron, extensions, or third-party dependencies. Requires macOS 14 or later.
 
 ## Download
@@ -68,6 +70,8 @@ swift test --disable-xctest
 ```
 
 The package separates domain validation and deadline logic into `KioskCore`, covered by Swift Testing tests (Swift 6 or later). `KioskBrowser` owns the AppKit lifecycle, setup screen, WebKit delegates, presentation restoration, and keyboard routing. The app build script invokes `swiftc` directly, so it does not need SwiftPM or XCTest.
+
+The app icon is generated from vector drawing code in `scripts/generate-icon.swift`. Run `xcrun swift scripts/generate-icon.swift` from the repository root to regenerate the PNG and ICNS assets.
 
 Manual acceptance checks on a Mac:
 
