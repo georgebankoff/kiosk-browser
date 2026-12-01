@@ -1,8 +1,8 @@
 A native macOS kiosk browser for focused practice sessions.
 
-### New in 1.0.1
+### New in 1.0.2
 
-A simple dark app icon with a white browser outline and blue fullscreen corners. Included in Finder, the Dock, and the DMG app bundle.
+A cute white cat icon with blue ears and a small smile on a dark tile. Included in Finder, the Dock, and the DMG app bundle.
 
 - Borderless WebKit browser with the menu bar and Dock hidden.
 - Centered URL bar, editable keyboard shortcuts, and permitted-domain controls.
