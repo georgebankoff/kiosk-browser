@@ -32,7 +32,7 @@ struct KioskCoreTests {
         var settings = KioskSettings()
         _ = try settings.validated()
         settings.startAddress = "https://outside.example"
-        #expect(throws: SettingsError.self) { try settings.validated() }
+        #expect(try settings.validated().url.host == "aamc.org")
         settings.restrictNavigation = false
         _ = try settings.validated()
         settings.durationMinutes = -1
@@ -45,6 +45,22 @@ struct KioskCoreTests {
         let restored = try JSONDecoder().decode(KioskSettings.self, from: JSONEncoder().encode(settings))
         #expect(settings == restored)
         settings.startAddress = "http://aamc.org"
+        settings.allowedDomains = ""
+        #expect(throws: SettingsError.self) { try settings.validated() }
+    }
+
+    @Test func firstAllowlistedDomainIsAlwaysTheStartPage() throws {
+        var settings = KioskSettings()
+        settings.allowedDomains = " \nMCAT.UWORLD.COM\naamc.org\nuworld.com"
+        #expect(try settings.validated().url.absoluteString == "https://mcat.uworld.com")
+        settings.allowedDomains = "aamc.org\nuworld.com"
+        #expect(try settings.validated().url.host == "aamc.org")
+        settings.restrictNavigation = false
+        #expect(try settings.validated().url.host == "aamc.org")
+        settings.allowedDomains = ""
+        settings.startAddress = "https://example.com"
+        #expect(try settings.validated().url.host == "example.com")
+        settings.restrictNavigation = true
         #expect(throws: SettingsError.self) { try settings.validated() }
     }
 

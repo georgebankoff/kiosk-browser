@@ -8,6 +8,13 @@ final class SettingsStore: ObservableObject {
     @Published var shortcuts: ShortcutBindings
     private let key = "kiosk.settings.v1"
     private let shortcutsKey = "kiosk.shortcuts.v1"
+    private let onboardingKey = "kiosk.onboarding.complete.v1"
+    var hasCompletedOnboarding: Bool { UserDefaults.standard.bool(forKey: onboardingKey) }
+
+    func completeOnboarding() {
+        UserDefaults.standard.set(true, forKey: onboardingKey)
+        save()
+    }
 
     init() {
         if let data = UserDefaults.standard.data(forKey: shortcutsKey),

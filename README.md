@@ -25,12 +25,24 @@ To publish a release, update the version and build number in `Resources/Info.pli
 
 ## Start a session
 
-1. Set the HTTPS start page and permitted domains. `aamc.org` and `uworld.com` are included as examples; subdomains match automatically.
+The first time you open the app, a wizard lets you choose websites and optionally import Chrome login sessions. You can skip import and sign in inside the app instead.
+
+1. Set the permitted domains. `aamc.org` and `uworld.com` are included as examples; subdomains match automatically. **The first domain opens when you start the session**, and Command-Shift-H returns to it. Reorder the list to change the start website. When restrictions are off and the list is empty, a separate start-page field is available.
 2. Optionally set a duration in minutes (0 is untimed) and prevent Command-Tab switching.
 3. Choose **Start**. The browser covers the selected display with a borderless window. Other displays are covered in black while the app is active. The menu bar and Dock are hidden and disabled using AppKit presentation options, rather than macOS fullscreen.
 4. Press **Command-Option-Shift-E**, then confirm **End session**, to return to setup. This exit remains available when app switching is disabled. Force Quit is not disabled.
 
 When time expires, the session ends and returns to setup. Time continues while the app is inactive or the Mac sleeps; expiration is checked when it wakes. Settings, page zoom, cookies, and local storage persist between launches. Websites control their own cookie expiration and may require you to sign in again.
+
+## Import Chrome sessions
+
+Choose your websites in the wizard, then select **Choose profile…**. The picker opens Chrome’s data folder (`~/Library/Application Support/Google/Chrome`); choose your profile folder, typically `Default` or `Profile 1`. Click **Import** and approve any macOS access or **Chrome Safe Storage** Keychain prompt. If access is declined, retry or skip import. To repeat setup later, use **Kiosk Browser → Import Chrome Logins…** outside a session.
+
+Import reads the chosen profile without modifying it and selects only cookies matching the listed domains and their subdomains, even if navigation restrictions are off. The encryption key is requested only when matching encrypted cookies need it. Cookie values and the key aren’t exported to plaintext files or logged. Imported cookies are written to this app’s persistent WebKit store, and the wizard reports how many WebKit accepted.
+
+This imports **session cookies**, not saved passwords, passkeys, extensions, local storage, or a complete Chrome profile. Some websites require additional browser state or a fresh sign-in, and some session cookies expire when the app closes. Expired, partitioned, and unsupported cookies are skipped. The importer supports Chrome’s macOS `v10` encryption and cookie database versions 23–24, verifies the domain hash for version 24, and rejects unknown database formats. Real authenticated Chrome transfers have not been verified; automated import tests use synthetic profiles and keys.
+
+Implementation references: [Chromium’s macOS key provider](https://github.com/chromium/chromium/blob/main/components/os_crypt/async/browser/keychain_key_provider.mm), [cookie database and domain integrity](https://github.com/chromium/chromium/blob/main/net/extras/sqlite/sqlite_persistent_cookie_store.cc), and [Apple’s WebKit cookie store](https://developer.apple.com/documentation/webkit/wkhttpcookiestore).
 
 ## Keyboard controls
 

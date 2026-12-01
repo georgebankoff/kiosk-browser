@@ -10,23 +10,19 @@ struct SetupView: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    TextField("Start page", text: $store.settings.startAddress)
-                        .textFieldStyle(.roundedBorder)
-                        .multilineTextAlignment(.leading)
-                }
-
-                Section {
                     Toggle("Restrict websites", isOn: $store.settings.restrictNavigation)
-                    if store.settings.restrictNavigation {
-                        TextEditor(text: $store.settings.allowedDomains)
-                            .font(.system(.body, design: .monospaced))
-                            .scrollContentBackground(.hidden)
-                            .padding(8)
-                            .frame(height: 76)
-                            .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
-                            .accessibilityLabel("Permitted domains")
-                            .help("One domain per line. Subdomains are included.")
+                    TextEditor(text: $store.settings.allowedDomains)
+                        .font(.system(.body, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(8)
+                        .frame(height: 76)
+                        .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(nsColor: .separatorColor)))
+                        .accessibilityLabel("Permitted domains")
+                        .help("One domain per line. Subdomains are included.")
+                    Text("First website opens on start.").font(.callout).foregroundStyle(.secondary)
+                    if !store.settings.restrictNavigation && store.settings.allowedDomains.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        TextField("Start page", text: $store.settings.startAddress).textFieldStyle(.roundedBorder)
                     }
                 }
 

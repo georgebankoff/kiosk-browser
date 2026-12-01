@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var setupWindow: NSWindow!
     private var browser: BrowserController!
     private var shortcutSettings: ShortcutSettingsController!
+    private var onboarding: OnboardingModel?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMenu()
@@ -21,14 +22,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         setupWindow.minSize = NSSize(width: 520, height: 420)
         setupWindow.isReleasedWhenClosed = false
         setupWindow.delegate = self
-        setupWindow.contentView = NSHostingView(rootView: SetupView(store: store) { [weak self] in self?.beginSession() })
         setupWindow.center()
         showSetup()
     }
 
     func showSetup() {
+        if !store.hasCompletedOnboarding {
+            if onboarding == nil { showImportWizard() }
+        } else if onboarding == nil {
+            setupWindow.title = "Kiosk Browser"
+            setupWindow.contentView = NSHostingView(rootView: SetupView(store: store) { [weak self] in self?.beginSession() })
+        }
         setupWindow.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+    }
+
+    @objc private func showImportWizard() {
+        guard browser?.isRunning != true else { return }
+        if onboarding != nil { setupWindow.makeKeyAndOrderFront(nil); return }
+        let model = OnboardingModel(store: store) { [weak self] in
+            guard let self else { return }
+            self.onboarding = nil
+            self.showSetup()
+        }
+        onboarding = model
+        setupWindow.title = "Welcome to Kiosk Browser"
+        setupWindow.contentView = NSHostingView(rootView: OnboardingView(model: model))
+        setupWindow.setContentSize(NSSize(width: 560, height: 440))
+        setupWindow.makeKeyAndOrderFront(nil)
     }
 
     private func beginSession() {
@@ -79,6 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let appMenu = NSMenu()
         let settingsItem = appMenu.addItem(withTitle: "Keyboard Shortcuts…", action: #selector(showShortcuts), keyEquivalent: ",")
         settingsItem.target = self
+        let importItem = appMenu.addItem(withTitle: "Import Chrome Logins…", action: #selector(showImportWizard), keyEquivalent: "")
+        importItem.target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Kiosk Browser", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu

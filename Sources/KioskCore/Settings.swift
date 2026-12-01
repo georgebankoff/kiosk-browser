@@ -11,13 +11,14 @@ public struct KioskSettings: Codable, Equatable, Sendable {
     public init() {}
 
     public func validated() throws -> (url: URL, policy: NavigationPolicy) {
-        guard let url = URL(string: startAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
+        let policy = try NavigationPolicy(domains: allowedDomains, restricted: restrictNavigation)
+        let address = policy.domains.first.map { "https://" + $0 } ?? startAddress
+        guard let url = URL(string: address.trimmingCharacters(in: .whitespacesAndNewlines)),
               url.scheme?.lowercased() == "https", url.host != nil,
               url.user == nil, url.password == nil else {
             throw SettingsError.invalidStartAddress
         }
         guard (0...1440).contains(durationMinutes) else { throw SettingsError.invalidDuration }
-        let policy = try NavigationPolicy(domains: allowedDomains, restricted: restrictNavigation)
         guard policy.allows(url) else { throw SettingsError.startAddressNotAllowed }
         return (url, policy)
     }

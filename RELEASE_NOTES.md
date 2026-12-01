@@ -1,8 +1,11 @@
 A native macOS kiosk browser for focused practice sessions.
 
-### New in 1.0.2
+### New in 1.1.0
 
-A cute white cat icon with blue ears and a small smile on a dark tile. Included in Finder, the Dock, and the DMG app bundle.
+- The first allowlisted website now opens when a session starts.
+- A first-run wizard sets up websites and optionally imports Chrome session cookies for those domains. Choose a Chrome profile and approve macOS access when prompted. Passwords and passkeys aren’t imported; some sites may still require a fresh sign-in.
+- Reopen the wizard from **Kiosk Browser → Import Chrome Logins…** outside a session.
+- Includes the cute cat app icon.
 
 - Borderless WebKit browser with the menu bar and Dock hidden.
 - Centered URL bar, editable keyboard shortcuts, and permitted-domain controls.
