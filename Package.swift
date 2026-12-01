@@ -2,9 +2,9 @@
 import PackageDescription
 
 let package = Package(
-    name: "KioskBrowser",
+    name: "Tab",
     platforms: [.macOS(.v14)],
-    products: [.executable(name: "KioskBrowser", targets: ["KioskBrowser"])],
+    products: [.executable(name: "Tab", targets: ["KioskBrowser"])],
     targets: [
         .target(name: "KioskCore"),
         .executableTarget(name: "KioskBrowser", dependencies: ["KioskCore"]),

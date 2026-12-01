@@ -3,6 +3,34 @@ import Testing
 @testable import KioskCore
 
 struct ShortcutTests {
+    @Test func endSessionDefaultsToCommandShiftE() throws {
+        let bindings = ShortcutBindings()
+        #expect(bindings[.endSession].matches(keyCode: 14, modifiers: [.command, .shift]))
+        #expect(bindings.command(keyCode: 14, modifiers: [.command, .shift]) == .endSession)
+        #expect(bindings.command(keyCode: 14, modifiers: .command) == nil)
+        try bindings.validated()
+        #expect(KeyboardShortcut.emergencyExit.matches(keyCode: 14, modifiers: [.command, .option, .shift]))
+    }
+
+    @Test func preservesCustomExitShortcutAcrossLaunches() throws {
+        var bindings = ShortcutBindings()
+        let custom = KeyboardShortcut(keyCode: 7, modifiers: [.command, .option], key: "X")
+        try bindings.set(custom, for: .endSession)
+        let restored = try JSONDecoder().decode(ShortcutBindings.self, from: JSONEncoder().encode(bindings))
+        try restored.validated()
+        #expect(restored == bindings)
+        #expect(restored.command(keyCode: 7, modifiers: [.command, .option]) == .endSession)
+    }
+
+    @Test func preservesOlderBindingsThatUseCommandShiftEForAnotherAction() throws {
+        let shortcut = try JSONSerialization.jsonObject(with: JSONEncoder().encode(BrowserCommand.endSession.defaultShortcut))
+        let data = try JSONSerialization.data(withJSONObject: ["overrides": ["reload": shortcut]])
+        let restored = try JSONDecoder().decode(ShortcutBindings.self, from: data)
+        try restored.validated()
+        #expect(restored.command(keyCode: 14, modifiers: [.command, .shift]) == .reload)
+        #expect(restored[.endSession] == .emergencyExit)
+    }
+
     @Test func defaultsAndCustomBindingsRouteByKeyAndModifiers() throws {
         var bindings = ShortcutBindings()
         try bindings.validated()

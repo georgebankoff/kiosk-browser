@@ -5,10 +5,27 @@ public struct KioskSettings: Codable, Equatable, Sendable {
     public var allowedDomains = "aamc.org\nuworld.com"
     public var restrictNavigation = true
     public var preventAppSwitching = false
+    public var expandFullscreenPastNotch = false
     public var durationMinutes = 0
     public var zoom = 1.0
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case startAddress, allowedDomains, restrictNavigation, preventAppSwitching, expandFullscreenPastNotch, durationMinutes, zoom
+    }
+
+    public init(from decoder: Decoder) throws {
+        self.init()
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        startAddress = try values.decodeIfPresent(String.self, forKey: .startAddress) ?? startAddress
+        allowedDomains = try values.decodeIfPresent(String.self, forKey: .allowedDomains) ?? allowedDomains
+        restrictNavigation = try values.decodeIfPresent(Bool.self, forKey: .restrictNavigation) ?? restrictNavigation
+        preventAppSwitching = try values.decodeIfPresent(Bool.self, forKey: .preventAppSwitching) ?? preventAppSwitching
+        expandFullscreenPastNotch = try values.decodeIfPresent(Bool.self, forKey: .expandFullscreenPastNotch) ?? expandFullscreenPastNotch
+        durationMinutes = try values.decodeIfPresent(Int.self, forKey: .durationMinutes) ?? durationMinutes
+        zoom = try values.decodeIfPresent(Double.self, forKey: .zoom) ?? zoom
+    }
 
     public func validated() throws -> (url: URL, policy: NavigationPolicy) {
         let policy = try NavigationPolicy(domains: allowedDomains, restricted: restrictNavigation)

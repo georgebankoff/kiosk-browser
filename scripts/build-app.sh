@@ -32,15 +32,19 @@ for arch in "${architectures[@]}"; do
         -o "$build_dir/KioskBrowser"
     binaries+=("$build_dir/KioskBrowser")
 done
-app="$PWD/dist/Kiosk Browser.app"
+app="$PWD/dist/Tab.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+# Finder's custom icon is mutable presentation metadata, not part of a fresh signed build.
+rm -f "$app/"$'Icon\r'
+xattr -d com.apple.FinderInfo "$app" 2>/dev/null || true
+xattr -d com.apple.ResourceFork "$app" 2>/dev/null || true
 if [[ "$architecture" == "universal" ]]; then
     xcrun lipo -create "${binaries[@]}" -output "$app/Contents/MacOS/KioskBrowser"
 else
     cp "${binaries[0]}" "$app/Contents/MacOS/KioskBrowser"
 fi
 cp Resources/Info.plist "$app/Contents/Info.plist"
-cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+cp Resources/AppIcon.icns Resources/AppIconPink.icns "$app/Contents/Resources/"
 printf 'APPL????' > "$app/Contents/PkgInfo"
 codesign --force --sign - "$app"
 echo "Built: $app"

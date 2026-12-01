@@ -40,7 +40,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .openAddress: "Open URL bar"
+        case .openAddress: "Open Website"
         case .back: "Back"
         case .forward: "Forward"
         case .reload: "Reload"
@@ -66,7 +66,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .resetZoom: .init(keyCode: 29, modifiers: .command, key: "0")
         case .timeRemaining: .init(keyCode: 17, modifiers: [.command, .option], key: "T")
         case .closePopup: .init(keyCode: 13, modifiers: .command, key: "W")
-        case .endSession: .emergencyExit
+        case .endSession: .init(keyCode: 14, modifiers: [.command, .shift], key: "E")
         }
     }
 }
@@ -74,6 +74,21 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
 public struct ShortcutBindings: Codable, Equatable, Sendable {
     private var overrides: [String: KeyboardShortcut] = [:]
     public init() {}
+
+    private enum CodingKeys: String, CodingKey { case overrides }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        overrides = try values.decodeIfPresent([String: KeyboardShortcut].self, forKey: .overrides) ?? [:]
+        let newDefault = BrowserCommand.endSession.defaultShortcut
+        // Preserve older custom bindings if another action already uses the new default.
+        if overrides[BrowserCommand.endSession.rawValue] == nil,
+           BrowserCommand.allCases.contains(where: { command in
+               command != .endSession && overrides[command.rawValue]?.matches(keyCode: newDefault.keyCode, modifiers: newDefault.modifiers) == true
+           }) {
+            overrides[BrowserCommand.endSession.rawValue] = .emergencyExit
+        }
+    }
 
     public subscript(_ command: BrowserCommand) -> KeyboardShortcut {
         overrides[command.rawValue] ?? command.defaultShortcut

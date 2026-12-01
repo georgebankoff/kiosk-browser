@@ -1,12 +1,12 @@
-# Kiosk Browser
+# Tab
 
-<img src="Resources/AppIcon.png" alt="Kiosk Browser icon" width="96">
+<img src="Resources/AppIcon.png" alt="Tab icon" width="96">
 
-A native macOS practice browser built with Swift, AppKit, and WKWebView. No Electron, extensions, or third-party dependencies. Requires macOS 14 or later.
+A native macOS kiosk browser for focused practice, built with Swift, AppKit, and WKWebView. No Electron, extensions, or third-party dependencies. Requires macOS 14 or later.
 
 ## Download
 
-Download the **universal DMG** from the [latest release](https://github.com/georgebankoff/kiosk-browser/releases/latest). It supports Apple Silicon and Intel Macs. Open the DMG and drag **Kiosk Browser** to **Applications**.
+Download the **universal DMG** from the [latest release](https://github.com/georgebankoff/kiosk-browser/releases/latest). It supports Apple Silicon and Intel Macs. Open the DMG and drag **Tab** to **Applications**.
 
 Releases are currently **ad-hoc signed and not notarized by Apple**. macOS may block the first launch because the developer cannot be verified. If you trust the download, follow [Apple's instructions for allowing an individual app](https://support.apple.com/en-us/102445). Do not disable Gatekeeper globally. Each release includes a SHA-256 checksum.
 
@@ -16,7 +16,7 @@ To build from source, install the Xcode command-line tools (`xcode-select --inst
 
 ```sh
 ./scripts/build-app.sh
-open "dist/Kiosk Browser.app"
+open "dist/Tab.app"
 ```
 
 The build script creates an ad-hoc signed app for your current Mac’s architecture. To copy it to `~/Applications`, run `./scripts/install.sh`. `./scripts/build-dmg.sh` builds a universal app and packages it with an Applications shortcut, installation notes, and a SHA-256 checksum. Developer ID signing and Apple notarization are needed to avoid the unidentified-developer first-launch warning.
@@ -25,18 +25,19 @@ To publish a release, update the version and build number in `Resources/Info.pli
 
 ## Start a session
 
-The first time you open the app, a wizard lets you choose websites and optionally import Chrome login sessions. You can skip import and sign in inside the app instead.
+The first time you open the app, a wizard lets you choose websites and optionally import Chrome login sessions. You can skip import and sign in inside the app instead. Before finishing, the wizard introduces your current shortcuts for ending a session, choosing a website or opening the URL bar, and customizing bindings—even when setup or import is skipped.
 
 1. Set the permitted domains. `aamc.org` and `uworld.com` are included as examples; subdomains match automatically. **The first domain opens when you start the session**, and Command-Shift-H returns to it. Reorder the list to change the start website. When restrictions are off and the list is empty, a separate start-page field is available.
 2. Optionally set a duration in minutes (0 is untimed) and prevent Command-Tab switching.
-3. Choose **Start**. The browser covers the selected display with a borderless window. Other displays are covered in black while the app is active. The menu bar and Dock are hidden and disabled using AppKit presentation options, rather than macOS fullscreen.
-4. Press **Command-Option-Shift-E**, then confirm **End session**, to return to setup. This exit remains available when app switching is disabled. Force Quit is not disabled.
+   By default, the browser’s top edge stays below the display’s camera housing, with a black strip above it. Enable **Expand fullscreen past notch** to use the area beside the notch too. The menu bar and Dock stay hidden. The option is saved and applies to the next session; displays without a notch always use the full screen.
+3. Choose the **play button**. The browser covers the selected display with a borderless window. Other displays are covered in black while the app is active. The menu bar and Dock are hidden and disabled using AppKit presentation options, rather than macOS fullscreen.
+4. Press **Command-Shift-E**, then confirm **End session**, to return to setup. This works when app switching is disabled. Command-Option-Shift-E also remains available as a fixed emergency exit. Force Quit is not disabled.
 
 When time expires, the session ends and returns to setup. Time continues while the app is inactive or the Mac sleeps; expiration is checked when it wakes. Settings, page zoom, cookies, and local storage persist between launches. Websites control their own cookie expiration and may require you to sign in again.
 
 ## Import Chrome sessions
 
-Choose your websites in the wizard, then select **Choose profile…**. The picker opens Chrome’s data folder (`~/Library/Application Support/Google/Chrome`); choose your profile folder, typically `Default` or `Profile 1`. Click **Import** and approve any macOS access or **Chrome Safe Storage** Keychain prompt. If access is declined, retry or skip import. To repeat setup later, use **Kiosk Browser → Import Chrome Logins…** outside a session.
+Choose your websites in the wizard, then select **Choose profile…**. The picker opens Chrome’s data folder (`~/Library/Application Support/Google/Chrome`); choose your profile folder, typically `Default` or `Profile 1`. Click **Import** and approve any macOS access or **Chrome Safe Storage** Keychain prompt. If access is declined, retry or skip import. To repeat setup later, use **Tab → Import Chrome Logins…** outside a session.
 
 Import reads the chosen profile without modifying it and selects only cookies matching the listed domains and their subdomains, even if navigation restrictions are off. The encryption key is requested only when matching encrypted cookies need it. Cookie values and the key aren’t exported to plaintext files or logged. Imported cookies are written to this app’s persistent WebKit store, and the wizard reports how many WebKit accepted.
 
@@ -46,15 +47,15 @@ Implementation references: [Chromium’s macOS key provider](https://github.com/
 
 ## Keyboard controls
 
-Press **Command-comma** in setup or during a session to edit shortcuts. Click a shortcut, press the new key combination, then choose **Done**. Changes persist across launches; **Reset** restores the defaults. Shortcuts require Command, and conflicts and reserved macOS editing keys are rejected. Command-comma and the emergency exit Command-Option-Shift-E always remain available.
+Press **Command-comma** in setup or during a session to edit shortcuts. Click a shortcut, press the new key combination, then choose **Done**. Changes persist across launches; **Reset to Defaults** restores the default shortcuts when you choose Done. Shortcuts require Command, and conflicts and reserved macOS editing keys are rejected. Command-comma and the emergency exit Command-Option-Shift-E always remain available.
 
-The URL bar opens in the center of the browser with the current address selected. Type a domain or HTTPS URL and press Return; Escape or a click outside dismisses it. Website restrictions still apply. These are the default bindings:
+With **Restrict websites** enabled, Command-L opens a centered menu of permitted sites. Choose a site with the arrow keys and Return, or click it. With restrictions off, it opens a URL bar with the current address selected; type a domain or HTTPS URL and press Return. Escape or a click outside dismisses either view. These are the default bindings:
 
 | Shortcut | Action |
 | --- | --- |
 | Command-comma | Edit shortcuts |
-| Command-Option-Shift-E | Confirm ending the session |
-| Command-L | Show the centered URL bar |
+| Command-Shift-E | Confirm ending the session |
+| Command-L | Choose a permitted website, or open the URL bar when unrestricted |
 | Command-R | Reload |
 | Command-[ / Command-] | Back / forward |
 | Command-Shift-H | Open the configured start page |
@@ -71,6 +72,7 @@ New-window links and login popups open as a stack of full-window WebKit views wi
 - Embedded frames and subresources are not filtered: exam sites commonly use separate CDN, video, and authentication services. This is a practice tool, not a network firewall or secure proctoring system.
 - Add any separate identity-provider domains used by your platform before signing in. A blocked navigation shows the requested address so you can update the list after exiting. Login integrations that require Safari or an external app may not work in embedded WebKit. AAMC/UWorld account flows have not been verified with authenticated accounts.
 - Enable **macOS Focus** before starting to suppress notifications. Presentation options do not guarantee suppression of notification banners, system security prompts, Mission Control, or every OS gesture. No system preferences are modified.
+- The start screen recommends disabling system trackpad gestures: **Notification Center**, **Mission Control**, **App Exposé**, **Show Desktop**, **Swipe between full-screen applications**, and **Launchpad** where available. Click **Trackpad Settings…** to open **Trackpad → More Gestures**. These changes affect every app ([Apple’s trackpad guide](https://support.apple.com/guide/mac-help/mchlp1226/mac)). Blocking Notification Center and Mission Control for individual sessions requires Apple’s restricted [Automatic Assessment Configuration entitlement](https://developer.apple.com/documentation/automaticassessmentconfiguration), which this app does not have.
 - When app switching is allowed, switching away temporarily restores normal desktop presentation and hides the browser/black covers. Returning reapplies kiosk presentation. Your original presentation options are restored when the session ends.
 - WebKit’s default persistent data store belongs to this app’s bundle identifier (`com.kioskbrowser.mac`). It does not share Safari’s cookies or passwords. Settings are saved in the app’s UserDefaults domain. No browsing data is sent to an app-owned server.
 
@@ -83,12 +85,12 @@ swift test --disable-xctest
 
 The package separates domain validation and deadline logic into `KioskCore`, covered by Swift Testing tests (Swift 6 or later). `KioskBrowser` owns the AppKit lifecycle, setup screen, WebKit delegates, presentation restoration, and keyboard routing. The app build script invokes `swiftc` directly, so it does not need SwiftPM or XCTest.
 
-The app icon is generated from vector drawing code in `scripts/generate-icon.swift`. Run `xcrun swift scripts/generate-icon.swift` from the repository root to regenerate the PNG and ICNS assets.
+The app icon uses the generated 3D cat artwork in `Resources/AppIcon-3D.png`. Run `xcrun swift scripts/generate-icon.swift` from the repository root to rebuild the PNG and ICNS assets with rounded corners and transparent margins for the Dock.
 
 Manual acceptance checks on a Mac:
 
 - Start a session; move the pointer to the top and bottom edges. Neither menu bar nor Dock should appear.
-- Use Command-L to try an allowed subdomain and an unrelated domain. The latter should be blocked. Check the actual platform’s login, redirects, popups, and exam interface.
+- With restrictions enabled, use Command-L to select a permitted site and check that navigation to unrelated domains is blocked. Turn restrictions off to test the URL bar. Check the actual platform’s login, redirects, popups, and exam interface.
 - Change zoom, exit, relaunch, and verify the zoom and platform login persist (subject to the site’s session policy).
 - Try a one-minute session and sleep/wake; expiration should return to setup.
-- Test Command-Tab with the optional lock both on and off. End with Command-Option-Shift-E, confirm the menu bar/Dock return, and check secondary displays after connecting or removing a monitor.
+- Test Command-Tab with the optional lock both on and off. End with Command-Shift-E, confirm the menu bar/Dock return, and check secondary displays after connecting or removing a monitor.

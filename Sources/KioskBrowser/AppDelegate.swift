@@ -8,20 +8,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var browser: BrowserController!
     private var shortcutSettings: ShortcutSettingsController!
     private var onboarding: OnboardingModel?
+    private let titleLabel = NSTextField(labelWithString: "Tab")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AppTheme.shared.applyIcon()
         installMenu()
         shortcutSettings = ShortcutSettingsController(store: store)
         browser = BrowserController(store: store, onEnd: { [weak self] in self?.showSetup() },
                                     onShowShortcuts: { [weak self] in self?.showShortcuts() })
-        setupWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 400),
-                               styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        setupWindow.title = "Kiosk Browser"
+        setupWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 620),
+                               styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        setupWindow.title = "Tab"
         setupWindow.titlebarAppearsTransparent = true
+        setupWindow.titleVisibility = .hidden
         setupWindow.appearance = NSAppearance(named: .darkAqua)
-        setupWindow.minSize = NSSize(width: 520, height: 420)
+        setupWindow.backgroundColor = AppTheme.windowBackground
         setupWindow.isReleasedWhenClosed = false
         setupWindow.delegate = self
+        installCenteredTitle()
         setupWindow.center()
         showSetup()
     }
@@ -30,8 +34,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if !store.hasCompletedOnboarding {
             if onboarding == nil { showImportWizard() }
         } else if onboarding == nil {
-            setupWindow.title = "Kiosk Browser"
-            setupWindow.contentView = NSHostingView(rootView: SetupView(store: store) { [weak self] in self?.beginSession() })
+            setupWindow.title = "Tab"
+            titleLabel.stringValue = "Tab"
+            let hosting = NSHostingView(rootView: SetupView(store: store,
+                start: { [weak self] in self?.beginSession() },
+                showShortcuts: { [weak self] in self?.showShortcuts() }))
+            setupWindow.contentView = hosting
+            setupWindow.setContentSize(hosting.fittingSize)
         }
         setupWindow.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -46,10 +55,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             self.showSetup()
         }
         onboarding = model
-        setupWindow.title = "Welcome to Kiosk Browser"
+        setupWindow.title = "Welcome to Tab"
+        titleLabel.stringValue = "Welcome to Tab"
         setupWindow.contentView = NSHostingView(rootView: OnboardingView(model: model))
         setupWindow.setContentSize(NSSize(width: 560, height: 440))
         setupWindow.makeKeyAndOrderFront(nil)
+    }
+
+    private func installCenteredTitle() {
+        guard let closeButton = setupWindow.standardWindowButton(.closeButton),
+              let titlebar = closeButton.superview else { return }
+        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.textColor = .labelColor
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        titlebar.addSubview(titleLabel)
+        NSLayoutConstraint.activate([
+            titleLabel.centerXAnchor.constraint(equalTo: titlebar.centerXAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: closeButton.centerYAnchor)
+        ])
     }
 
     private func beginSession() {
@@ -103,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let importItem = appMenu.addItem(withTitle: "Import Chrome Logins…", action: #selector(showImportWizard), keyEquivalent: "")
         importItem.target = self
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Quit Kiosk Browser", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appMenu.addItem(withTitle: "Quit Tab", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = appMenu
         menu.addItem(appItem)
         let editItem = NSMenuItem()

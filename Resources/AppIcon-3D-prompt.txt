@@ -1,0 +1,8 @@
+Tool: built-in image_gen.imagegen
+Reference: Resources/AppIcon.png (current flat cat icon)
+
+Initial edit:
+Use case: style-transfer. Edit the attached app icon. Transform ONLY the white cat into a softly sculpted 3D app-icon mascot with fine, visible grainy shading and a matte clay-like surface. Preserve the existing large scale, location, asymmetric head silhouette, tilted pose, uneven ears, one open black eye, one winking eye, small smile, and bright Apple-blue nose. Keep the facial features minimal and cute. Give the face rounded volume, gentle bevels, soft directional lighting from the upper left, and subtle ambient occlusion around the raised facial details. The grain should be fine dithered speckling within the cat's light and shadow, not fuzzy fur, glitter, dirt, or coarse texture. Keep the background a perfectly flat, uniform #181818 square, edge to edge: no background shading, gradient, grain, vignette, rounded tile, border, or cast shadow. No text, no extra objects, no body, no whiskers, no photorealistic animal. Output one square icon with the same framing as the reference.
+
+Background refinement:
+Edit ONLY the background of this image. Preserve the sculpted white 3D cat exactly, including its entire silhouette, size, position, head tilt, uneven ears, wink, blue nose, black facial features, rounded volume, lighting, and fine grainy shading. Replace every part of the backdrop outside the cat silhouette with a perfectly uniform solid dark charcoal #181818 (RGB 24,24,24). No texture, grain, shadow, gradient, glow, vignette, border, tile, rounded corners, or light variation anywhere in the background. Keep all 3D shadows and texture INSIDE the cat only. Do not redraw or change the cat. Output one square app icon.

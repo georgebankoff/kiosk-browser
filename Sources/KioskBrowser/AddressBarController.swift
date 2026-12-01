@@ -15,9 +15,9 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
     var isVisible: Bool { panel != nil }
 
     func show(in parent: NSWindow, address: String, submit: @escaping (String) -> String?) {
-        if let panel, let field {
+        if let panel, field != nil {
             panel.makeKeyAndOrderFront(nil)
-            field.selectText(nil)
+            selectAddress()
             return
         }
         self.submit = submit
@@ -35,8 +35,8 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
         content.layer?.cornerRadius = 14
         content.layer?.borderWidth = 1
         panel.effectiveAppearance.performAsCurrentDrawingAppearance {
-            content.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
-            content.layer?.borderColor = NSColor.separatorColor.cgColor
+            content.layer?.backgroundColor = AppTheme.surfaceBackground.cgColor
+            content.layer?.borderColor = AppTheme.borderColor.cgColor
         }
         panel.contentView = content
 
@@ -56,20 +56,22 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
         let error = NSTextField(labelWithString: "")
         error.font = .systemFont(ofSize: 11)
         error.textColor = .systemRed
+        error.isHidden = true
         for view in [icon, field, error] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
         NSLayoutConstraint.activate([
             icon.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 20),
-            icon.topAnchor.constraint(equalTo: content.topAnchor, constant: 23),
+            icon.centerYAnchor.constraint(equalTo: content.topAnchor, constant: 34),
             icon.widthAnchor.constraint(equalToConstant: 22), icon.heightAnchor.constraint(equalToConstant: 22),
             field.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 14),
             field.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -20),
             field.centerYAnchor.constraint(equalTo: icon.centerYAnchor),
             error.leadingAnchor.constraint(equalTo: field.leadingAnchor),
-            error.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 5),
-            error.trailingAnchor.constraint(equalTo: field.trailingAnchor)
+            error.topAnchor.constraint(equalTo: content.topAnchor, constant: 56),
+            error.trailingAnchor.constraint(equalTo: field.trailingAnchor),
+            error.heightAnchor.constraint(equalToConstant: 14)
         ])
         self.panel = panel
         self.field = field
@@ -78,7 +80,7 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
         parent.addChildWindow(panel, ordered: .above)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(field)
-        field.selectText(nil)
+        selectAddress()
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
             MainActor.assumeIsolated {
                 if let self, event.window !== self.panel { self.dismiss() }
@@ -87,9 +89,19 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
         }
     }
 
+    private func selectAddress() {
+        field?.selectText(nil)
+        if let editor = field?.currentEditor() as? NSTextView {
+            AppTheme.shared.applyTextSelection(to: editor)
+        }
+    }
+
     func reposition(in parent: NSWindow) {
         let width = max(240, min(620, parent.frame.width - 48))
-        panel?.setFrame(NSRect(x: parent.frame.midX - width / 2, y: parent.frame.midY - 44, width: width, height: 88), display: true)
+        // Keep 20-point padding around a 28-point input row. Only reserve an error row when needed.
+        let height: CGFloat = errorLabel?.isHidden == false ? 90 : 68
+        panel?.setFrame(NSRect(x: parent.frame.midX - width / 2, y: parent.frame.midY - height / 2,
+                              width: width, height: height), display: true)
     }
 
     func dismiss() {
@@ -107,6 +119,16 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
         parent?.makeKeyAndOrderFront(nil)
     }
 
+    func controlTextDidChange(_ notification: Notification) {
+        setError(nil)
+    }
+
+    private func setError(_ message: String?) {
+        errorLabel?.stringValue = message ?? ""
+        errorLabel?.isHidden = message == nil
+        if let parent = panel?.parent { reposition(in: parent) }
+    }
+
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
             dismiss()
@@ -114,7 +136,7 @@ final class AddressBarController: NSObject, NSTextFieldDelegate {
         }
         if commandSelector == #selector(NSResponder.insertNewline(_:)) {
             if let text = field?.stringValue, let error = submit?(text) {
-                errorLabel?.stringValue = error
+                setError(error)
             } else {
                 dismiss()
             }

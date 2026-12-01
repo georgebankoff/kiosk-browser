@@ -34,6 +34,8 @@ final class ShortcutSettingsController {
                             styleMask: [.titled], backing: .buffered, defer: false)
         panel.title = "Keyboard Shortcuts"
         panel.appearance = NSAppearance(named: .darkAqua)
+        panel.backgroundColor = AppTheme.windowBackground
+        panel.titlebarAppearsTransparent = true
         panel.isReleasedWhenClosed = false
         let view = ShortcutsView(draft: ShortcutDraft(bindings: store.shortcuts)) { [weak self, weak parent] bindings in
             guard let self else { return }
@@ -63,6 +65,7 @@ private final class ShortcutDraft: ObservableObject {
 
 private struct ShortcutsView: View {
     @ObservedObject var draft: ShortcutDraft
+    @ObservedObject private var theme = AppTheme.shared
     var finish: (ShortcutBindings?) -> Void
 
     var body: some View {
@@ -73,7 +76,16 @@ private struct ShortcutsView: View {
                     HStack {
                         Text(command.title)
                         Spacer()
-                        ShortcutRecorder(shortcut: draft.bindings[command]) { shortcut in
+                        if command == .endSession && theme.isPink {
+                            Button("Reset") { theme.resetPinkMode(); draft.error = nil }
+                                .accessibilityLabel("Reset pink mode")
+                                .help("Restore the blue accent and normal cat icon.")
+                        }
+                        ShortcutRecorder(shortcut: draft.bindings[command],
+                                         unlockPinkMode: command == .endSession ? {
+                                             draft.error = nil
+                                             theme.togglePinkMode()
+                                         } : nil) { shortcut in
                             do {
                                 try draft.bindings.set(shortcut, for: command)
                                 draft.error = nil
@@ -96,8 +108,12 @@ private struct ShortcutsView: View {
                 }
             }
             if let error = draft.error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+            if let warning = theme.iconPersistenceWarning {
+                Text(warning).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             HStack {
-                Button("Reset") { draft.bindings = ShortcutBindings(); draft.error = nil }
+                Button("Reset to Defaults") { draft.bindings = ShortcutBindings(); draft.error = nil }
+                    .help("Restore all default keyboard shortcuts. Choose Done to save.")
                 Spacer()
                 Button("Cancel") { finish(nil) }.keyboardShortcut(.cancelAction)
                 Button("Done") { finish(draft.bindings) }.keyboardShortcut(.defaultAction)
@@ -105,19 +121,21 @@ private struct ShortcutsView: View {
             }
         }
         .padding(24).frame(width: 488)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .tint(Color(nsColor: .systemBlue)).preferredColorScheme(.dark)
+        .background(AppTheme.background)
+        .tint(theme.accent).preferredColorScheme(.dark)
     }
 }
 
 private struct ShortcutRecorder: NSViewRepresentable {
     let shortcut: KioskCore.KeyboardShortcut
+    var unlockPinkMode: (() -> Void)?
     var record: (KioskCore.KeyboardShortcut) -> Bool
 
     func makeNSView(context: Context) -> ShortcutRecordButton { ShortcutRecordButton() }
     func updateNSView(_ view: ShortcutRecordButton, context: Context) {
         view.shortcut = shortcut
         view.record = record
+        view.unlockPinkMode = unlockPinkMode
         if !view.isRecording { view.title = shortcut.display }
     }
     static func dismantleNSView(_ view: ShortcutRecordButton, coordinator: ()) { view.stopRecording() }
@@ -126,6 +144,8 @@ private struct ShortcutRecorder: NSViewRepresentable {
 final class ShortcutRecordButton: NSButton {
     var shortcut = BrowserCommand.openAddress.defaultShortcut
     var record: ((KioskCore.KeyboardShortcut) -> Bool)?
+    var unlockPinkMode: (() -> Void)?
+    private var pinkSequence = PinkModeSequence()
     private var monitor: Any?
     private(set) var isRecording = false
 
@@ -152,7 +172,19 @@ final class ShortcutRecordButton: NSButton {
                 guard event.type == .keyDown else { self.stopRecording(); return false }
                 if event.keyCode == 53 {
                     self.stopRecording()
-                } else if self.record?(event.recordedShortcut) == true {
+                    return true
+                }
+                if let unlock = self.unlockPinkMode {
+                    switch self.pinkSequence.consume(event.charactersIgnoringModifiers ?? "", modifiers: event.shortcutModifiers) {
+                    case .pending: return true
+                    case .unlocked:
+                        self.stopRecording()
+                        unlock()
+                        return true
+                    case .unmatched: break
+                    }
+                }
+                if self.record?(event.recordedShortcut) == true {
                     self.shortcut = event.recordedShortcut
                     self.stopRecording()
                 }
@@ -166,6 +198,7 @@ final class ShortcutRecordButton: NSButton {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         isRecording = false
+        pinkSequence.reset()
         title = shortcut.display
     }
 

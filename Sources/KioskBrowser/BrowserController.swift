@@ -1,10 +1,25 @@
 import AppKit
 import WebKit
+import SwiftUI
 import KioskCore
 
 private final class KioskWindow: NSWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }
+}
+
+private final class ExitConfirmationPanel: NSPanel {
+    override func cancelOperation(_ sender: Any?) {
+        sheetParent?.endSheet(self, returnCode: .alertFirstButtonReturn)
+    }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.keyCode == 53, event.shortcutModifiers.isEmpty {
+            cancelOperation(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
 }
 
 private final class KioskWebView: WKWebView {
@@ -20,6 +35,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
     private let onEnd: () -> Void
     private let onShowShortcuts: () -> Void
     private let addressBar = AddressBarController()
+    private let sitePicker = SitePickerController()
     private var window: KioskWindow?
     private var covers: [NSWindow] = []
     private var pages: [WKWebView] = []
@@ -29,6 +45,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
     private var timer: Timer?
     private var keyMonitor: Any?
     private var previousPresentation: NSApplication.PresentationOptions?
+    private var exitPanel: NSPanel?
     private var screenNumber: NSNumber?
     private(set) var isRunning = false
     private var currentPage: WKWebView? { pages.last }
@@ -126,6 +143,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
     @objc private func resignedActive() {
         guard isRunning else { return }
         addressBar.dismiss()
+        sitePicker.dismiss()
         restorePresentation()
         window?.orderOut(nil)
         covers.forEach { $0.orderOut(nil) }
@@ -138,10 +156,16 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
             ($0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber) == screenNumber
         }) ?? screens.first else { return }
         screenNumber = selected.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber
-        window?.setFrame(selected.frame, display: true)
-        if let window { addressBar.reposition(in: window) }
+        let frame = KioskLayout.browserFrame(screenFrame: selected.frame, safeAreaTop: selected.safeAreaInsets.top,
+                                            keepBelowNotch: !store.settings.expandFullscreenPastNotch)
+        window?.setFrame(frame, display: true)
+        if let window {
+            addressBar.reposition(in: window)
+            sitePicker.reposition(in: window)
+        }
         covers.forEach { $0.close() }
-        covers = screens.filter { $0 !== selected }.map { screen in
+        // A black backdrop on the selected screen hides the desktop in the excluded notch band.
+        covers = screens.filter { $0 !== selected || frame != selected.frame }.map { screen in
             let cover = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             cover.isReleasedWhenClosed = false
             cover.backgroundColor = .black
@@ -156,17 +180,28 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
     func confirmExit() {
         guard isRunning, let window else { return }
         addressBar.dismiss()
+        sitePicker.dismiss()
         if let sheet = window.attachedSheet {
             window.endSheet(sheet, returnCode: .abort)
             DispatchQueue.main.async { [weak self] in self?.confirmExit() }
             return
         }
-        let alert = NSAlert()
-        alert.messageText = "End this session?"
-        alert.informativeText = "Return to setup. Your login data and zoom will be kept."
-        alert.addButton(withTitle: "Continue session")
-        alert.addButton(withTitle: "End session")
-        alert.beginSheetModal(for: window) { [weak self] response in
+        let panel = ExitConfirmationPanel(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+        panel.title = "End this session?"
+        panel.appearance = NSAppearance(named: .darkAqua)
+        panel.backgroundColor = AppTheme.windowBackground
+        panel.titlebarAppearsTransparent = true
+        panel.isReleasedWhenClosed = false
+        let hosting = NSHostingView(rootView: ExitConfirmationView { [weak window, weak panel] shouldEnd in
+            guard let window, let panel, window.attachedSheet === panel else { return }
+            window.endSheet(panel, returnCode: shouldEnd ? .alertSecondButtonReturn : .alertFirstButtonReturn)
+        })
+        panel.contentView = hosting
+        panel.setContentSize(hosting.fittingSize)
+        exitPanel = panel
+        window.beginSheet(panel) { [weak self, weak panel] response in
+            panel?.contentView = nil
+            if self?.exitPanel === panel { self?.exitPanel = nil }
             if response == .alertSecondButtonReturn { self?.end() }
         }
     }
@@ -175,6 +210,7 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
         guard isRunning else { return }
         isRunning = false
         addressBar.dismiss()
+        sitePicker.dismiss()
         timer?.invalidate()
         timer = nil
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
@@ -218,13 +254,14 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
         }
         if KeyboardShortcut.settings.matches(keyCode: event.keyCode, modifiers: modifiers) {
             addressBar.dismiss()
+            sitePicker.dismiss()
             onShowShortcuts()
             return nil
         }
         guard window?.attachedSheet == nil else { return event }
         checkDeadline()
         guard isRunning else { return nil }
-        if addressBar.isVisible {
+        if addressBar.isVisible || sitePicker.isVisible {
             if command == .openAddress { openAddress(); return nil }
             // URL entry keeps normal editing keys, including custom browser bindings.
             return event
@@ -267,6 +304,16 @@ final class BrowserController: NSObject, WKNavigationDelegate, WKUIDelegate {
 
     private func openAddress() {
         guard let window, window.attachedSheet == nil else { return }
+        if let policy, policy.restricted {
+            addressBar.dismiss()
+            let sites = policy.domains.compactMap { URL(string: "https://" + $0) }
+            sitePicker.show(in: window, sites: sites, currentURL: currentPage?.url) { [weak self] url in
+                guard let self, self.isRunning, self.policy?.allows(url) == true else { return }
+                self.currentPage?.load(URLRequest(url: url))
+            }
+            return
+        }
+        sitePicker.dismiss()
         addressBar.show(in: window, address: currentPage?.url?.absoluteString ?? homeURL?.absoluteString ?? "") { [weak self] text in
             guard let self, self.isRunning else { return nil }
             guard let url = AddressInput.url(from: text) else { return "Enter an HTTPS URL." }

@@ -37,7 +37,7 @@ public enum ChromeImportError: LocalizedError {
         switch self {
         case .noCookies: "No Chrome cookies found. Choose a profile folder such as Default or Profile 1."
         case .database: "Chrome’s cookie database couldn’t be read. Quit Chrome and try again, or choose the profile folder again."
-        case .unsupported: "This Chrome cookie format isn’t supported. You can skip import and sign in inside Kiosk Browser."
+        case .unsupported: "This Chrome cookie format isn’t supported. You can skip import and sign in inside Tab."
         case .keychain: "Chrome Keychain access wasn’t available or was declined. Retry to allow access, or skip import."
         case .decryption: "Some Chrome cookies couldn’t be decrypted or verified."
         case .domains: "Choose between 1 and 128 website domains before importing."

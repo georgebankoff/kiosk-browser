@@ -6,7 +6,7 @@ import KioskCore
 
 @MainActor
 final class OnboardingModel: ObservableObject {
-    enum Step { case websites, chrome, complete }
+    enum Step { case websites, chrome, complete, shortcuts }
     @Published var step: Step = .websites
     @Published var domains: String
     @Published var profile: URL?
@@ -14,7 +14,8 @@ final class OnboardingModel: ObservableObject {
     @Published var isImporting = false
     @Published var summary = ""
     @Published var detail = ""
-    private let store: SettingsStore
+    fileprivate let store: SettingsStore
+    private var shortcutsBackStep: Step = .websites
     private let finish: () -> Void
 
     init(store: SettingsStore, finish: @escaping () -> Void) {
@@ -81,14 +82,26 @@ final class OnboardingModel: ObservableObject {
                     }
                 }
                 summary = count > 0 ? "Imported \(count) session cookies." : "No sessions imported."
-                detail = count > 0 ? "Some websites may still ask you to sign in again." : "No matching, supported sessions were found. You can sign in inside Kiosk Browser."
+                detail = count > 0 ? "Some websites may still ask you to sign in again." : "No matching, supported sessions were found. You can sign in inside Tab."
                 if batch.skipped > 0 { detail += " \(batch.skipped) expired or unsupported cookies were skipped." }
                 step = .complete
             } catch { self.error = error.localizedDescription }
         }
     }
 
+    func showShortcuts() {
+        guard !isImporting else { return }
+        shortcutsBackStep = step
+        error = nil
+        step = .shortcuts
+    }
+
+    func backFromShortcuts() {
+        step = shortcutsBackStep
+    }
+
     func complete() {
+        guard step == .shortcuts else { return }
         guard !isImporting else { return }
         store.completeOnboarding()
         finish()
@@ -108,6 +121,7 @@ private struct CookieIdentity: Hashable, Sendable {
 
 struct OnboardingView: View {
     @ObservedObject var model: OnboardingModel
+    @ObservedObject private var theme = AppTheme.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
@@ -118,12 +132,12 @@ struct OnboardingView: View {
                 TextEditor(text: $model.domains)
                     .font(.system(.body, design: .monospaced))
                     .scrollContentBackground(.hidden).padding(10).frame(height: 140)
-                    .background(Color(nsColor: .textBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
+                    .background(AppTheme.input, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityLabel("Website domains")
                 errorMessage
                 Spacer(minLength: 0)
                 HStack {
-                    Button("Set up later") { model.complete() }
+                    Button("Set up later") { model.showShortcuts() }
                     Spacer()
                     Button("Continue") { model.next() }.buttonStyle(.borderedProminent)
                 }
@@ -144,30 +158,72 @@ struct OnboardingView: View {
                 Spacer(minLength: 0)
                 HStack {
                     Button("Back") { model.step = .websites; model.error = nil }
-                    Button("Skip import") { model.complete() }
+                    Button("Skip import") { model.showShortcuts() }
                     Spacer()
                     Button("Import") { model.importSessions() }.buttonStyle(.borderedProminent)
                         .disabled(model.profile == nil)
                 }
                 .disabled(model.isImporting)
             case .complete:
-                Image(systemName: "checkmark.circle").font(.system(size: 32)).foregroundStyle(Color(nsColor: .systemBlue))
+                Image(systemName: "checkmark.circle").font(.system(size: 32)).foregroundStyle(theme.accent)
                 Text(model.summary).font(.title2.weight(.semibold))
                 Text(model.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 HStack {
                     Button("Try another profile") { model.step = .chrome }
                     Spacer()
+                    Button("Continue") { model.showShortcuts() }.buttonStyle(.borderedProminent)
+                }
+            case .shortcuts:
+                Text("Keyboard shortcuts").font(.title2.weight(.semibold))
+                ShortcutGuide(store: model.store)
+                Spacer(minLength: 0)
+                HStack {
+                    Button("Back") { model.backFromShortcuts() }
+                    Spacer()
                     Button("Done") { model.complete() }.buttonStyle(.borderedProminent)
                 }
             }
         }
         .padding(28).frame(minWidth: 520, minHeight: 380)
-        .tint(Color(nsColor: .systemBlue))
-        .background(Color(nsColor: .windowBackgroundColor)).preferredColorScheme(.dark)
+        .tint(theme.accent)
+        .background(AppTheme.background).preferredColorScheme(.dark)
     }
 
     @ViewBuilder private var errorMessage: some View {
         if let error = model.error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+    }
+}
+
+private struct ShortcutGuide: View {
+    @ObservedObject var store: SettingsStore
+
+    var body: some View {
+        VStack(spacing: 16) {
+            shortcutRow("End session", detail: "Confirm to return to setup.", shortcut: store.shortcuts[.endSession])
+            shortcutRow(store.settings.restrictNavigation ? "Choose website" : "Open URL bar",
+                        detail: store.settings.restrictNavigation ? "Choose a permitted site, then Return. Esc closes the menu." : "Type a website, then Return. Esc closes the bar.",
+                        shortcut: store.shortcuts[.openAddress])
+            shortcutRow("Customize shortcuts", detail: "Change these bindings anytime.", shortcut: .settings)
+        }
+        .padding(16)
+        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func shortcutRow(_ title: String, detail: String, shortcut: KioskCore.KeyboardShortcut) -> some View {
+        HStack(spacing: 16) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.callout.weight(.medium))
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            Text(shortcut.display)
+                .font(.system(.callout, design: .monospaced).weight(.medium))
+                .fixedSize()
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(AppTheme.input, in: RoundedRectangle(cornerRadius: 6))
+        }
     }
 }

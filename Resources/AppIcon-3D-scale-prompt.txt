@@ -1,0 +1,4 @@
+Tool: built-in image_gen.imagegen
+Reference: Resources/AppIcon-3D-preview-v1.png
+
+Edit this square app icon by enlarging the existing 3D cat head by about 25% around its center, so the cat fills roughly 80% of the canvas width with comfortable margins and no cropped ears or cheeks. Keep the exact same cat design, gently tilted asymmetric silhouette, uneven ears, winking black eye, open black eye, little smile, bright blue nose, rounded matte 3D volume, and fine grainy shading. This is only a scale/framing adjustment: do not redesign or add details. Keep the background flat dark charcoal, uniformly #181818, with no tile, border, rounded corners, gradients, texture, or added cast shadows. Keep the output square.
