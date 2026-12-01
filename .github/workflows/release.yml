@@ -27,6 +27,8 @@ jobs:
         run: swift test --disable-xctest
       - name: Build universal DMG
         run: ./scripts/build-dmg.sh
+      - name: Verify Dock icon persistence
+        run: xcrun swift scripts/verify-dock-plugin.swift dist/Tab.app
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}

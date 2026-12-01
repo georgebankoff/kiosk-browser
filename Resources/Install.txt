@@ -14,7 +14,7 @@ There is no need to disable Gatekeeper globally.
 
 Keyboard shortcuts:
   Command-comma                 Edit shortcuts
-  Command-L                     Open the centered URL bar
+  Command-L                     Choose website / open URL bar
   Command-Shift-E               End a session
 
 Use macOS Focus to silence notifications during practice.

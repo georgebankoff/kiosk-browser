@@ -14,6 +14,8 @@ cp Resources/Install.txt "$stage/Install.txt"
 codesign --verify --deep --strict "$stage/Tab.app"
 xcrun lipo "$stage/Tab.app/Contents/MacOS/KioskBrowser" -verify_arch arm64
 xcrun lipo "$stage/Tab.app/Contents/MacOS/KioskBrowser" -verify_arch x86_64
+xcrun lipo "$stage/Tab.app/Contents/PlugIns/TabDockTile.docktileplugin/Contents/MacOS/TabDockTile" -verify_arch arm64
+xcrun lipo "$stage/Tab.app/Contents/PlugIns/TabDockTile.docktileplugin/Contents/MacOS/TabDockTile" -verify_arch x86_64
 hdiutil create -volname "Tab" -srcfolder "$stage" -ov -format UDZO "dist/$filename"
 hdiutil verify "dist/$filename"
 (

@@ -124,74 +124,198 @@ struct OnboardingView: View {
     @ObservedObject private var theme = AppTheme.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            switch model.step {
-            case .websites:
-                Text("Your websites").font(.title2.weight(.semibold))
-                Text("One domain per line. The first opens when you start.").foregroundStyle(.secondary)
-                TextEditor(text: $model.domains)
-                    .font(.system(.body, design: .monospaced))
-                    .scrollContentBackground(.hidden).padding(10).frame(height: 140)
-                    .background(AppTheme.input, in: RoundedRectangle(cornerRadius: 8))
-                    .accessibilityLabel("Website domains")
-                errorMessage
-                Spacer(minLength: 0)
-                HStack {
-                    Button("Set up later") { model.showShortcuts() }
-                    Spacer()
-                    Button("Continue") { model.next() }.buttonStyle(.borderedProminent)
+        VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                TabBrand(isPink: theme.isPink)
+                    .padding(.top, 28)
+                Text(title)
+                    .font(.system(size: 28, weight: .medium))
+                    .tracking(-1)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 30)
+
+                stepContent
+                    .frame(maxWidth: .infinity, minHeight: 190, alignment: .top)
+                    .padding(.top, 24)
+
+                Spacer(minLength: 16)
+                if let error = model.error {
+                    Text(error)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 8)
                 }
-            case .chrome:
-                Text("Bring your Chrome logins").font(.title2.weight(.semibold))
-                Text("Import session cookies for your websites from a Chrome profile. Passwords and passkeys aren’t copied.")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                HStack {
-                    Text(model.profile?.lastPathComponent ?? "No profile selected").foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Choose profile…") { model.chooseProfile() }
-                        .disabled(model.isImporting)
+
+                Button(action: advance) {
+                    HStack(spacing: 12) {
+                        Text(primaryTitle)
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.system(size: 15, weight: .medium))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 50)
+                    .contentShape(RoundedRectangle(cornerRadius: 10))
                 }
-                Text("macOS may ask to allow access to Chrome Safe Storage. Some sites may require a fresh sign-in.")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.isImporting { ProgressView("Importing…").controlSize(.small) }
-                errorMessage
-                Spacer(minLength: 0)
-                HStack {
-                    Button("Back") { model.step = .websites; model.error = nil }
-                    Button("Skip import") { model.showShortcuts() }
-                    Spacer()
-                    Button("Import") { model.importSessions() }.buttonStyle(.borderedProminent)
-                        .disabled(model.profile == nil)
+                .buttonStyle(PrimaryActionButtonStyle(color: theme.accentNSColor))
+                .keyboardShortcut(.defaultAction)
+                .disabled(model.isImporting || (model.step == .chrome && model.profile == nil))
+                .padding(.top, 24)
+                .padding(.bottom, 24)
+            }
+            .padding(.horizontal, 38)
+
+            Divider()
+            HStack {
+                Button(action: goBack) {
+                    HStack(spacing: 6) {
+                        if model.step == .chrome || model.step == .shortcuts {
+                            Image(systemName: "chevron.left").font(.system(size: 10, weight: .medium))
+                        }
+                        Text(secondaryTitle)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(QuietActionButtonStyle())
                 .disabled(model.isImporting)
-            case .complete:
-                Image(systemName: "checkmark.circle").font(.system(size: 32)).foregroundStyle(theme.accent)
-                Text(model.summary).font(.title2.weight(.semibold))
-                Text(model.detail).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                HStack {
-                    Button("Try another profile") { model.step = .chrome }
-                    Spacer()
-                    Button("Continue") { model.showShortcuts() }.buttonStyle(.borderedProminent)
-                }
-            case .shortcuts:
-                Text("Keyboard shortcuts").font(.title2.weight(.semibold))
-                ShortcutGuide(store: model.store)
-                Spacer(minLength: 0)
-                HStack {
-                    Button("Back") { model.backFromShortcuts() }
-                    Spacer()
-                    Button("Done") { model.complete() }.buttonStyle(.borderedProminent)
+                Spacer()
+                if model.step == .chrome {
+                    Button("Skip import") { model.showShortcuts() }
+                        .buttonStyle(QuietActionButtonStyle())
+                        .disabled(model.isImporting)
+                } else {
+                    Text(stepNumber).foregroundStyle(.secondary)
                 }
             }
+            .font(.system(size: 12))
+            .frame(height: 58)
+            .padding(.horizontal, 38)
         }
-        .padding(28).frame(minWidth: 520, minHeight: 380)
+        .frame(width: 560, height: 560)
         .tint(theme.accent)
-        .background(AppTheme.background).preferredColorScheme(.dark)
+        .background(AppTheme.background)
+        .preferredColorScheme(.dark)
     }
 
-    @ViewBuilder private var errorMessage: some View {
-        if let error = model.error { Text(error).font(.callout).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+    private var title: String {
+        switch model.step {
+        case .websites: "Your websites"
+        case .chrome: "Bring your Chrome logins"
+        case .complete: model.summary
+        case .shortcuts: "Keyboard shortcuts"
+        }
+    }
+
+    private var primaryTitle: String {
+        switch model.step {
+        case .websites, .complete: "Continue"
+        case .chrome: model.isImporting ? "Importing…" : "Import logins"
+        case .shortcuts: "Get started"
+        }
+    }
+
+    private var secondaryTitle: String {
+        switch model.step {
+        case .websites: "Set up later"
+        case .chrome, .shortcuts: "Back"
+        case .complete: "Try another profile"
+        }
+    }
+
+    private var stepNumber: String {
+        switch model.step {
+        case .websites: "1 of 3"
+        case .chrome, .complete: "2 of 3"
+        case .shortcuts: "3 of 3"
+        }
+    }
+
+    private func advance() {
+        switch model.step {
+        case .websites: model.next()
+        case .chrome: model.importSessions()
+        case .complete: model.showShortcuts()
+        case .shortcuts: model.complete()
+        }
+    }
+
+    private func goBack() {
+        switch model.step {
+        case .websites: model.showShortcuts()
+        case .chrome: model.step = .websites; model.error = nil
+        case .complete: model.step = .chrome; model.error = nil
+        case .shortcuts: model.backFromShortcuts()
+        }
+    }
+
+    @ViewBuilder private var stepContent: some View {
+        switch model.step {
+        case .websites:
+            VStack(alignment: .leading, spacing: 12) {
+                TextEditor(text: $model.domains)
+                    .font(.system(.body, design: .monospaced))
+                    .scrollContentBackground(.hidden)
+                    .padding(12)
+                    .frame(height: 132)
+                    .background(AppTheme.input, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(AppTheme.border))
+                    .accessibilityLabel("Website domains")
+                Text("One domain per line. The first opens on start.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+        case .chrome:
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Choose your Chrome profile folder, such as Default or Profile 1.")
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 0) {
+                    Divider()
+                    Button { model.chooseProfile() } label: {
+                        HStack(spacing: 14) {
+                            Image(systemName: "person.crop.circle")
+                                .font(.system(size: 17)).foregroundStyle(.secondary)
+                            Text("Chrome profile").font(.system(size: 14))
+                            Spacer(minLength: 8)
+                            Text(model.profile?.lastPathComponent ?? "Choose…")
+                                .font(.system(size: 13)).foregroundStyle(.secondary)
+                                .lineLimit(1).truncationMode(.middle)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(.secondary)
+                        }
+                        .frame(height: 62)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(model.isImporting)
+                    .accessibilityLabel(model.profile.map { "Chrome profile, \($0.lastPathComponent)" } ?? "Choose Chrome profile")
+                    Divider()
+                }
+                Text("Copies website sessions. Passwords and passkeys stay in Chrome. Some sites may ask you to sign in again.")
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("macOS may ask for access to Chrome Safe Storage.")
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if model.isImporting {
+                    ProgressView().controlSize(.small).accessibilityLabel("Importing sessions")
+                }
+            }
+        case .complete:
+            VStack(spacing: 24) {
+                Image(systemName: "checkmark.circle")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(theme.accent)
+                Text(model.detail)
+                    .font(.system(size: 13)).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 24)
+        case .shortcuts:
+            ShortcutGuide(store: model.store)
+        }
     }
 }
 
@@ -199,31 +323,31 @@ private struct ShortcutGuide: View {
     @ObservedObject var store: SettingsStore
 
     var body: some View {
-        VStack(spacing: 16) {
-            shortcutRow("End session", detail: "Confirm to return to setup.", shortcut: store.shortcuts[.endSession])
+        VStack(spacing: 0) {
+            Divider()
+            shortcutRow("End session", detail: "Return to setup.", shortcut: store.shortcuts[.endSession])
+            Divider()
             shortcutRow(store.settings.restrictNavigation ? "Choose website" : "Open URL bar",
-                        detail: store.settings.restrictNavigation ? "Choose a permitted site, then Return. Esc closes the menu." : "Type a website, then Return. Esc closes the bar.",
+                        detail: store.settings.restrictNavigation ? "Pick a permitted site. Esc closes the menu." : "Type a website, then Return. Esc closes the bar.",
                         shortcut: store.shortcuts[.openAddress])
-            shortcutRow("Customize shortcuts", detail: "Change these bindings anytime.", shortcut: .settings)
+            Divider()
+            shortcutRow("Customize shortcuts", detail: "Change bindings anytime.", shortcut: .settings)
         }
-        .padding(16)
-        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func shortcutRow(_ title: String, detail: String, shortcut: KioskCore.KeyboardShortcut) -> some View {
         HStack(spacing: 16) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.callout.weight(.medium))
-                Text(detail).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title).font(.system(size: 14))
+                Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
             Text(shortcut.display)
-                .font(.system(.callout, design: .monospaced).weight(.medium))
+                .font(.system(size: 13, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
                 .fixedSize()
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(AppTheme.input, in: RoundedRectangle(cornerRadius: 6))
         }
+        .frame(height: 62)
     }
 }

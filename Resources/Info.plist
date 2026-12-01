@@ -8,13 +8,14 @@
     <key>CFBundleExecutable</key><string>KioskBrowser</string>
     <key>CFBundleIconFile</key><string>AppIcon</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.2.0</string>
-    <key>CFBundleVersion</key><string>6</string>
+    <key>CFBundleShortVersionString</key><string>1.3.0</string>
+    <key>CFBundleVersion</key><string>7</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSSupportsAutomaticTermination</key><false/>
     <key>NSSupportsSuddenTermination</key><false/>
     <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSDockTilePlugIn</key><string>TabDockTile.docktileplugin</string>
     <key>NSAppDataUsageDescription</key><string>Import session cookies for your selected websites from the Chrome profile you choose.</string>
 </dict>
 </plist>

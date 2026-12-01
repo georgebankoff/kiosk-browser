@@ -78,7 +78,21 @@ final class AppTheme: NSObject, ObservableObject {
                 let saved = NSWorkspace.shared.setIcon(isPink ? image : nil, forFile: Bundle.main.bundlePath, options: [])
                 iconPersistenceWarning = isPink && !saved ? "The icon can’t be saved here. Move Tab to a writable folder, such as Applications, and try again." : nil
             }
+            notifyDockIconChanged()
         }
+    }
+
+    func prepareIconForTermination() {
+        // A newly loaded Dock plug-in must see the latest choice before the
+        // app exits, even when the user switches the icon and quits immediately.
+        UserDefaults.standard.synchronize()
+        notifyDockIconChanged()
+    }
+
+    private func notifyDockIconChanged() {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name("com.kioskbrowser.mac.iconChanged"),
+            object: "com.kioskbrowser.mac", userInfo: ["isPink": isPink], deliverImmediately: true)
     }
 
     static let windowBackground = NSColor(srgbRed: 16.0 / 255, green: 16.0 / 255, blue: 16.0 / 255, alpha: 1)

@@ -35,7 +35,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if onboarding == nil { showImportWizard() }
         } else if onboarding == nil {
             setupWindow.title = "Tab"
-            titleLabel.stringValue = "Tab"
+            titleLabel.isHidden = true
             let hosting = NSHostingView(rootView: SetupView(store: store,
                 start: { [weak self] in self?.beginSession() },
                 showShortcuts: { [weak self] in self?.showShortcuts() }))
@@ -56,9 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         onboarding = model
         setupWindow.title = "Welcome to Tab"
-        titleLabel.stringValue = "Welcome to Tab"
-        setupWindow.contentView = NSHostingView(rootView: OnboardingView(model: model))
-        setupWindow.setContentSize(NSSize(width: 560, height: 440))
+        titleLabel.isHidden = true
+        let hosting = NSHostingView(rootView: OnboardingView(model: model))
+        setupWindow.contentView = hosting
+        setupWindow.setContentSize(hosting.fittingSize)
         setupWindow.makeKeyAndOrderFront(nil)
     }
 
@@ -104,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        AppTheme.shared.prepareIconForTermination()
         browser?.restorePresentation()
         store.save()
     }

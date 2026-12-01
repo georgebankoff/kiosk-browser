@@ -5,6 +5,15 @@ private final class SitePickerPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+private final class SitePickerScrollView: NSScrollView {
+    var allowsScrolling = false
+
+    override func scrollWheel(with event: NSEvent) {
+        guard allowsScrolling else { return }
+        super.scrollWheel(with: event)
+    }
+}
+
 private final class SitePickerTable: NSTableView {
     var choose: (() -> Void)?
     var cancel: (() -> Void)?
@@ -20,13 +29,15 @@ private final class SitePickerTable: NSTableView {
 
 private final class SitePickerRow: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
-        AppTheme.shared.accentNSColor.withAlphaComponent(0.25).setFill()
-        NSBezierPath(roundedRect: bounds.insetBy(dx: 2, dy: 1), xRadius: 6, yRadius: 6).fill()
+        AppTheme.shared.accentNSColor.setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 0, dy: 4), xRadius: 10, yRadius: 10).fill()
     }
 }
 
 @MainActor
 final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDelegate {
+    private let visibleSiteLimit = 5
+    private let rowHeight: CGFloat = 40
     private var panel: SitePickerPanel?
     private var table: SitePickerTable?
     private var sites: [URL] = []
@@ -55,21 +66,25 @@ final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDe
         panel.setAccessibilityLabel("Choose Website")
         let content = NSView()
         content.wantsLayer = true
-        content.layer?.cornerRadius = 14
+        content.layer?.cornerRadius = 22
+        content.layer?.masksToBounds = true
         content.layer?.borderWidth = 1
-        content.layer?.backgroundColor = AppTheme.surfaceBackground.cgColor
+        content.layer?.backgroundColor = AppTheme.windowBackground.cgColor
         content.layer?.borderColor = AppTheme.borderColor.cgColor
         panel.contentView = content
 
         let title = NSTextField(labelWithString: "Choose Website")
         title.font = .systemFont(ofSize: 14, weight: .semibold)
+        title.textColor = .secondaryLabelColor
         let table = SitePickerTable()
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("website"))
         table.addTableColumn(column)
         table.headerView = nil
-        table.rowHeight = 36
+        table.style = .plain
+        table.rowHeight = rowHeight
         table.intercellSpacing = .zero
-        table.backgroundColor = AppTheme.surfaceBackground
+        table.autoresizingMask = [.width]
+        table.backgroundColor = AppTheme.windowBackground
         table.allowsEmptySelection = false
         table.allowsMultipleSelection = false
         table.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
@@ -81,9 +96,16 @@ final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDe
         table.choose = { [weak self] in self?.chooseWebsite() }
         table.cancel = { [weak self] in self?.dismiss() }
         table.setAccessibilityLabel("Permitted websites")
-        let scroll = NSScrollView()
+        let scroll = SitePickerScrollView()
+        scroll.allowsScrolling = sites.count > visibleSiteLimit
         scroll.documentView = table
-        scroll.hasVerticalScroller = sites.count > 6
+        scroll.hasVerticalScroller = scroll.allowsScrolling
+        scroll.hasHorizontalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.verticalScrollElasticity = scroll.allowsScrolling ? .automatic : .none
+        scroll.horizontalScrollElasticity = .none
+        scroll.automaticallyAdjustsContentInsets = false
         scroll.drawsBackground = false
         for view in [title, scroll] {
             view.translatesAutoresizingMaskIntoConstraints = false
@@ -91,8 +113,9 @@ final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDe
         }
         NSLayoutConstraint.activate([
             title.topAnchor.constraint(equalTo: content.topAnchor, constant: 16),
-            title.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 18),
-            title.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -18),
+            title.heightAnchor.constraint(equalToConstant: 20),
+            title.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 24),
+            title.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -24),
             scroll.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 12),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 12),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -12),
@@ -122,10 +145,13 @@ final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDe
 
     func reposition(in parent: NSWindow) {
         let width = max(240, min(440, parent.frame.width - 48))
-        let height = CGFloat(min(6, sites.count)) * 36 + 60
+        let height = CGFloat(min(visibleSiteLimit, sites.count)) * rowHeight + 60
         panel?.setFrame(NSRect(x: parent.frame.midX - width / 2, y: parent.frame.midY - height / 2,
                               width: width, height: height), display: true)
-        table?.tableColumns.first?.width = width - 24
+        if let table {
+            table.setFrameSize(NSSize(width: width - 24, height: table.frame.height))
+            table.tableColumns.first?.width = width - 24
+        }
     }
 
     func dismiss() {
@@ -160,6 +186,7 @@ final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDe
         let cell = NSTableCellView()
         let label = NSTextField(labelWithString: sites[row].host ?? sites[row].absoluteString)
         label.font = .systemFont(ofSize: 14)
+        label.textColor = row == tableView.selectedRow ? .white : .labelColor
         label.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(label)
         cell.textField = label
@@ -172,4 +199,12 @@ final class SitePickerController: NSObject, NSTableViewDataSource, NSTableViewDe
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { SitePickerRow() }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        guard let table else { return }
+        for row in 0..<table.numberOfRows {
+            let cell = table.view(atColumn: 0, row: row, makeIfNecessary: false) as? NSTableCellView
+            cell?.textField?.textColor = row == table.selectedRow ? .white : .labelColor
+        }
+    }
 }

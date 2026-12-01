@@ -1,0 +1,2 @@
+Built-in imagegen background-extraction edits of AppIcon-3D.png and AppIconPink-3D.png.
+Extract the existing white 3D cat head including its black eyes/mouth and colored nose (and satin hair bow in the alternate variant). Remove the entire background and outside shadow. Preserve the cat identity, asymmetry, wink, texture, coloring and head outline. Transparent background, tightly framed with modest even transparent margin. Small app header logo; no text or square app icon backing.
