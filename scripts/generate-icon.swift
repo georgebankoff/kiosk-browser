@@ -20,100 +20,68 @@ func writeIcon(pixels: Int, to destination: URL) throws {
     let transform = AffineTransform(scale: Double(pixels) / 1024)
     (transform as NSAffineTransform).concat()
 
-    let tile = NSBezierPath(roundedRect: NSRect(x: 96, y: 96, width: 832, height: 832), xRadius: 184, yRadius: 184)
+    // Flat, square, near-black background: no rounding, border, gradient, or shadow.
+    NSColor(srgbRed: 12.0 / 255, green: 12.0 / 255, blue: 12.0 / 255, alpha: 1).setFill()
+    NSBezierPath(rect: NSRect(x: 0, y: 0, width: 1024, height: 1024)).fill()
+
+    // A tilted, softly asymmetric cat mark with one playful wink.
     NSGraphicsContext.saveGraphicsState()
-    let shadow = NSShadow()
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.24)
-    shadow.shadowBlurRadius = 24
-    shadow.shadowOffset = NSSize(width: 0, height: -10)
-    shadow.set()
-    NSColor(calibratedWhite: 0.12, alpha: 1).setFill()
-    tile.fill()
-    NSGraphicsContext.restoreGraphicsState()
-    NSGradient(starting: NSColor(calibratedWhite: 0.105, alpha: 1),
-               ending: NSColor(calibratedWhite: 0.175, alpha: 1))?.draw(in: tile, angle: 90)
-    NSColor.white.withAlphaComponent(0.08).setStroke()
-    tile.lineWidth = 2
-    tile.stroke()
-
-    // A rounded cat silhouette with large eyes stays readable in the Dock.
+    let tilt = NSAffineTransform()
+    tilt.translateX(by: 512, yBy: 512)
+    tilt.rotate(byDegrees: -6)
+    tilt.translateX(by: -512, yBy: -512)
+    tilt.concat()
+    let background = NSColor(srgbRed: 12.0 / 255, green: 12.0 / 255, blue: 12.0 / 255, alpha: 1)
+    let foreground = NSColor(srgbRed: 0.94, green: 0.95, blue: 0.97, alpha: 1)
     let blue = NSColor(srgbRed: 10.0 / 255, green: 132.0 / 255, blue: 1, alpha: 1)
-    let ink = NSColor(srgbRed: 0.15, green: 0.16, blue: 0.18, alpha: 1)
     let head = NSBezierPath()
-    head.move(to: .init(x: 512, y: 300))
-    head.curve(to: .init(x: 258, y: 430), controlPoint1: .init(x: 366, y: 300), controlPoint2: .init(x: 258, y: 334))
-    head.curve(to: .init(x: 278, y: 622), controlPoint1: .init(x: 238, y: 492), controlPoint2: .init(x: 246, y: 564))
-    head.curve(to: .init(x: 264, y: 786), controlPoint1: .init(x: 266, y: 675), controlPoint2: .init(x: 253, y: 752))
-    head.curve(to: .init(x: 295, y: 800), controlPoint1: .init(x: 268, y: 804), controlPoint2: .init(x: 283, y: 810))
-    head.line(to: .init(x: 405, y: 718))
-    head.curve(to: .init(x: 619, y: 718), controlPoint1: .init(x: 469, y: 742), controlPoint2: .init(x: 555, y: 742))
-    head.line(to: .init(x: 729, y: 800))
-    head.curve(to: .init(x: 760, y: 786), controlPoint1: .init(x: 741, y: 810), controlPoint2: .init(x: 756, y: 804))
-    head.curve(to: .init(x: 746, y: 622), controlPoint1: .init(x: 771, y: 752), controlPoint2: .init(x: 758, y: 675))
-    head.curve(to: .init(x: 766, y: 430), controlPoint1: .init(x: 778, y: 564), controlPoint2: .init(x: 786, y: 492))
-    head.curve(to: .init(x: 512, y: 300), controlPoint1: .init(x: 766, y: 334), controlPoint2: .init(x: 658, y: 300))
+    head.move(to: .init(x: 512, y: 292))
+    head.curve(to: .init(x: 252, y: 456), controlPoint1: .init(x: 364, y: 292), controlPoint2: .init(x: 252, y: 344))
+    head.curve(to: .init(x: 276, y: 626), controlPoint1: .init(x: 234, y: 516), controlPoint2: .init(x: 252, y: 588))
+    head.line(to: .init(x: 270, y: 738))
+    head.curve(to: .init(x: 300, y: 754), controlPoint1: .init(x: 267, y: 766), controlPoint2: .init(x: 283, y: 769))
+    head.line(to: .init(x: 402, y: 680))
+    head.curve(to: .init(x: 622, y: 680), controlPoint1: .init(x: 472, y: 700), controlPoint2: .init(x: 552, y: 700))
+    head.line(to: .init(x: 724, y: 728))
+    head.curve(to: .init(x: 754, y: 708), controlPoint1: .init(x: 743, y: 742), controlPoint2: .init(x: 758, y: 735))
+    head.line(to: .init(x: 748, y: 626))
+    head.curve(to: .init(x: 772, y: 456), controlPoint1: .init(x: 772, y: 588), controlPoint2: .init(x: 790, y: 516))
+    head.curve(to: .init(x: 512, y: 292), controlPoint1: .init(x: 772, y: 344), controlPoint2: .init(x: 660, y: 292))
     head.close()
-    NSGradient(starting: NSColor(srgbRed: 0.90, green: 0.92, blue: 0.95, alpha: 1),
-               ending: NSColor(srgbRed: 0.99, green: 0.99, blue: 1, alpha: 1))?.draw(in: head, angle: 90)
+    foreground.setFill()
+    head.fill()
 
-    blue.setFill()
-    for mirrored in [false, true] {
-        NSGraphicsContext.saveGraphicsState()
-        if mirrored {
-            let mirror = NSAffineTransform()
-            mirror.translateX(by: 1024, yBy: 0)
-            mirror.scaleX(by: -1, yBy: 1)
-            mirror.concat()
-        }
-        let ear = NSBezierPath()
-        ear.move(to: .init(x: 298, y: 751))
-        ear.curve(to: .init(x: 310, y: 658), controlPoint1: .init(x: 294, y: 724), controlPoint2: .init(x: 301, y: 681))
-        ear.curve(to: .init(x: 373, y: 698), controlPoint1: .init(x: 328, y: 677), controlPoint2: .init(x: 351, y: 691))
-        ear.curve(to: .init(x: 298, y: 751), controlPoint1: .init(x: 349, y: 717), controlPoint2: .init(x: 321, y: 738))
-        ear.close()
-        ear.fill()
-
-        blue.withAlphaComponent(0.18).setFill()
-        NSBezierPath(ovalIn: NSRect(x: 327, y: 453, width: 72, height: 30)).fill()
-        ink.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 388, y: 506, width: 44, height: 60)).fill()
-        NSColor.white.setFill()
-        NSBezierPath(ovalIn: NSRect(x: 398, y: 544, width: 11, height: 11)).fill()
-        ink.withAlphaComponent(0.55).setStroke()
-        for (from, to): (NSPoint, NSPoint) in [
-            (.init(x: 291, y: 493), .init(x: 341, y: 482)),
-            (.init(x: 291, y: 451), .init(x: 339, y: 457))
-        ] {
-            let whisker = NSBezierPath()
-            whisker.lineWidth = 8
-            whisker.lineCapStyle = .round
-            whisker.move(to: from)
-            whisker.line(to: to)
-            whisker.stroke()
-        }
-        blue.setFill()
-        NSGraphicsContext.restoreGraphicsState()
-    }
+    background.setFill()
+    NSBezierPath(ovalIn: NSRect(x: 388, y: 494, width: 52, height: 56)).fill()
+    background.setStroke()
+    let wink = NSBezierPath()
+    wink.lineWidth = 14
+    wink.lineCapStyle = .round
+    wink.move(to: .init(x: 586, y: 508))
+    wink.curve(to: .init(x: 638, y: 508), controlPoint1: .init(x: 598, y: 532), controlPoint2: .init(x: 625, y: 536))
+    wink.stroke()
 
     blue.setFill()
     let nose = NSBezierPath()
-    nose.move(to: .init(x: 497, y: 481))
-    nose.curve(to: .init(x: 527, y: 481), controlPoint1: .init(x: 505, y: 485), controlPoint2: .init(x: 519, y: 485))
-    nose.curve(to: .init(x: 512, y: 462), controlPoint1: .init(x: 534, y: 476), controlPoint2: .init(x: 520, y: 464))
-    nose.curve(to: .init(x: 497, y: 481), controlPoint1: .init(x: 504, y: 464), controlPoint2: .init(x: 490, y: 476))
+    nose.move(to: .init(x: 493, y: 452))
+    nose.curve(to: .init(x: 531, y: 452), controlPoint1: .init(x: 502, y: 456), controlPoint2: .init(x: 522, y: 456))
+    nose.curve(to: .init(x: 512, y: 428), controlPoint1: .init(x: 538, y: 447), controlPoint2: .init(x: 521, y: 430))
+    nose.curve(to: .init(x: 493, y: 452), controlPoint1: .init(x: 503, y: 430), controlPoint2: .init(x: 486, y: 447))
     nose.close()
     nose.fill()
-    ink.setStroke()
+
+    background.setStroke()
     let smile = NSBezierPath()
     smile.lineWidth = 9
     smile.lineCapStyle = .round
     smile.lineJoinStyle = .round
-    smile.move(to: .init(x: 486, y: 442))
-    smile.curve(to: .init(x: 512, y: 452), controlPoint1: .init(x: 494, y: 430), controlPoint2: .init(x: 510, y: 432))
-    smile.line(to: .init(x: 512, y: 462))
-    smile.move(to: .init(x: 512, y: 452))
-    smile.curve(to: .init(x: 538, y: 442), controlPoint1: .init(x: 514, y: 432), controlPoint2: .init(x: 530, y: 430))
+    smile.move(to: .init(x: 486, y: 412))
+    smile.curve(to: .init(x: 512, y: 420), controlPoint1: .init(x: 494, y: 400), controlPoint2: .init(x: 508, y: 402))
+    smile.line(to: .init(x: 512, y: 430))
+    smile.move(to: .init(x: 512, y: 420))
+    smile.curve(to: .init(x: 546, y: 418), controlPoint1: .init(x: 516, y: 399), controlPoint2: .init(x: 537, y: 401))
     smile.stroke()
+    NSGraphicsContext.restoreGraphicsState()
     NSGraphicsContext.restoreGraphicsState()
     guard let png = bitmap.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
     try png.write(to: destination)
