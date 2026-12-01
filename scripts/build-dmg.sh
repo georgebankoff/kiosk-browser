@@ -12,7 +12,8 @@ ditto "dist/Kiosk Browser.app" "$stage/Kiosk Browser.app"
 ln -s /Applications "$stage/Applications"
 cp Resources/Install.txt "$stage/Install.txt"
 codesign --verify --deep --strict "$stage/Kiosk Browser.app"
-xcrun lipo -verify_arch arm64 x86_64 "$stage/Kiosk Browser.app/Contents/MacOS/KioskBrowser"
+xcrun lipo "$stage/Kiosk Browser.app/Contents/MacOS/KioskBrowser" -verify_arch arm64
+xcrun lipo "$stage/Kiosk Browser.app/Contents/MacOS/KioskBrowser" -verify_arch x86_64
 hdiutil create -volname "Kiosk Browser" -srcfolder "$stage" -ov -format UDZO "dist/$filename"
 hdiutil verify "dist/$filename"
 (
