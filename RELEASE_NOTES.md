@@ -1,15 +1,14 @@
 Tab is a native macOS kiosk browser for focused practice sessions.
 
-### New in 1.3.1
+### New in 1.3.2
 
-- Small visual and accessibility refinements.
-- More reliable disk-image verification during release builds.
+- Additional visual refinements.
 
 Existing settings, login sessions, and zoom are preserved.
 
 ### Download and install
 
-1. Download **Tab-1.3.1-universal.dmg** below. It supports **Apple Silicon and Intel Macs running macOS 14 or later**.
+1. Download **Tab-1.3.2-universal.dmg** below. It supports **Apple Silicon and Intel Macs running macOS 14 or later**.
 2. Open the DMG and drag **Tab** to **Applications**, replacing the previous version if installed.
 3. Open Tab from Applications.
 

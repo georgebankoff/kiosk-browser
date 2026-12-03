@@ -53,6 +53,10 @@ private final class ConfettiView: NSView {
         let size: CGSize
         let rotation: CGFloat
         let spin: CGFloat
+        let pitch: CGFloat
+        let yaw: CGFloat
+        let pitchSpeed: CGFloat
+        let yawSpeed: CGFloat
         let flutterRate: CGFloat
         let sway: CGFloat
         let isRound: Bool
@@ -61,7 +65,7 @@ private final class ConfettiView: NSView {
 
     private let startTime: TimeInterval
     private var particles: [Particle] = []
-    private let colors: [CGColor]
+    private let colors: [[CGColor]]
 
     override var isOpaque: Bool { false }
 
@@ -69,7 +73,11 @@ private final class ConfettiView: NSView {
         self.startTime = startTime
         let colors: [NSColor] = [AppTheme.pinkAccent, AppTheme.lightPink,
                                 AppTheme.pinkAccent.blended(withFraction: 0.3, of: .white) ?? AppTheme.lightPink, .white]
-        self.colors = colors.map(\.cgColor)
+        self.colors = colors.map { color in
+            (0..<16).map { shade in
+                (color.blended(withFraction: CGFloat(shade) / 15 * 0.32, of: .black) ?? color).cgColor
+            }
+        }
         super.init(frame: NSRect(origin: .zero, size: size))
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
@@ -126,13 +134,20 @@ private final class ConfettiView: NSView {
                              birth: TimeInterval, reduceMotion: Bool) {
         guard !colors.isEmpty else { return }
         let scale: CGFloat = reduceMotion ? 0.8 : .random(in: 1.1...1.8)
+        let isRound = Int.random(in: 0..<5) == 0
+        let diameter = CGFloat.random(in: 5...10) * scale
+        let size = isRound ? CGSize(width: diameter, height: diameter)
+            : CGSize(width: .random(in: 6...13) * scale, height: .random(in: 3...7) * scale)
         particles.append(Particle(
             trajectory: ConfettiTrajectory(origin: origin, velocity: velocity, gravity: gravity, horizontalDrag: drag),
             birth: birth, lifetime: reduceMotion ? 4 : .random(in: 4.6...5.4),
-            size: CGSize(width: .random(in: 6...13) * scale, height: .random(in: 3...7) * scale),
-            rotation: .random(in: 0...(.pi * 2)), spin: reduceMotion ? 0 : .random(in: -8...8),
+            size: size,
+            rotation: .random(in: 0...(.pi * 2)), spin: reduceMotion ? 0 : .random(in: -2.8...2.8),
+            pitch: .random(in: 0...(.pi * 2)), yaw: .random(in: 0...(.pi * 2)),
+            pitchSpeed: reduceMotion ? 0 : .random(in: 1.4...3.8) * (Bool.random() ? 1 : -1),
+            yawSpeed: reduceMotion ? 0 : .random(in: 0.7...2.2) * (Bool.random() ? 1 : -1),
             flutterRate: reduceMotion ? 0 : .random(in: 2...7), sway: reduceMotion ? 0 : .random(in: 3...15),
-            isRound: Int.random(in: 0..<8) == 0, color: .random(in: colors.indices)))
+            isRound: isRound, color: .random(in: colors.indices)))
     }
 
     private static func bellSample() -> CGFloat {
@@ -156,13 +171,15 @@ private final class ConfettiView: NSView {
             context.saveGState()
             context.setAlpha(particle.trajectory.fallingOpacity(at: age))
             context.translateBy(x: position.x, y: position.y)
-            context.rotate(by: particle.rotation + particle.spin * age + sin(flutterPhase) * 0.35)
-            // Rotation and a changing projected width give the paper a gentle flutter.
-            let flutter = 0.18 + 0.82 * abs(cos(flutterPhase))
-            let width = particle.size.width * flutter
-            context.setFillColor(colors[particle.color])
-            let paper = CGRect(x: -width / 2, y: -particle.size.height / 2,
-                               width: width, height: particle.size.height)
+            let projection = ConfettiTumble.projection(
+                pitch: particle.pitch + particle.pitchSpeed * age + sin(flutterPhase) * 0.22,
+                yaw: particle.yaw + particle.yawSpeed * age + cos(flutterPhase * 0.8) * 0.17,
+                roll: particle.rotation + particle.spin * age + sin(flutterPhase * 0.6) * 0.2)
+            context.concatenate(projection.transform)
+            let shade = Int((1 - min(1, abs(projection.facing))) * 15)
+            context.setFillColor(colors[particle.color][shade])
+            let paper = CGRect(x: -particle.size.width / 2, y: -particle.size.height / 2,
+                               width: particle.size.width, height: particle.size.height)
             if particle.isRound { context.fillEllipse(in: paper) } else { context.fill(paper) }
             context.restoreGState()
         }
