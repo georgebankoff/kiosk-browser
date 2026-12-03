@@ -17,7 +17,19 @@ xcrun lipo "$stage/Tab.app/Contents/MacOS/KioskBrowser" -verify_arch x86_64
 xcrun lipo "$stage/Tab.app/Contents/PlugIns/TabDockTile.docktileplugin/Contents/MacOS/TabDockTile" -verify_arch arm64
 xcrun lipo "$stage/Tab.app/Contents/PlugIns/TabDockTile.docktileplugin/Contents/MacOS/TabDockTile" -verify_arch x86_64
 hdiutil create -volname "Tab" -srcfolder "$stage" -ov -format UDZO "dist/$filename"
-hdiutil verify "dist/$filename"
+# DiskImages can briefly hold the image after creating it. Retry that transient
+# lock only; a damaged or invalid image must still fail the release.
+for verify_attempt in 1 2 3; do
+    if hdiutil verify "dist/$filename" > "$stage/verify.log" 2>&1; then
+        cat "$stage/verify.log"
+        break
+    fi
+    cat "$stage/verify.log" >&2
+    if [[ "$verify_attempt" == 3 || "$(< "$stage/verify.log")" != *"Resource temporarily unavailable"* ]]; then
+        exit 1
+    fi
+    sleep 2
+done
 (
     cd dist
     shasum -a 256 "$filename" > SHA256SUMS.txt

@@ -4,6 +4,40 @@ import Testing
 @testable import KioskCore
 
 struct ConfettiTrajectoryTests {
+    @Test func opacityFadesOnDescentAndStopsAtHalf() {
+        let path = ConfettiTrajectory(origin: .zero, velocity: CGVector(dx: 60, dy: 100),
+                                     gravity: 100, horizontalDrag: 0.45)
+        for time in [-1.0, 0.0, 0.5, 1.0] {
+            #expect(path.fallingOpacity(at: time) == 1)
+        }
+        #expect(abs(path.fallingOpacity(at: 1 + sqrt(0.5)) - 0.75) < 0.000001)
+        #expect(path.fallingOpacity(at: 2) == 0.5)
+        #expect(path.fallingOpacity(at: 5) == 0.5)
+        var previous: CGFloat = 1
+        for time in stride(from: 1.0, through: 3.0, by: 0.05) {
+            let opacity = path.fallingOpacity(at: time)
+            #expect(opacity >= 0.5 && opacity <= previous)
+            previous = opacity
+        }
+    }
+
+    @Test func sideCannonsKeepMovingInwardDuringDescent() {
+        for variation: CGFloat in [0.8, 1.0, 1.2] {
+            let path = ConfettiTrajectory(origin: CGPoint(x: -8, y: 314),
+                                         velocity: CGVector(dx: 700, dy: 980), gravity: 1120,
+                                         horizontalDrag: ConfettiTrajectory.sideCannonHorizontalDrag * variation)
+            let peak = Double(path.velocity.dy / path.gravity)
+            let atPeak = path.position(at: peak)
+            let before = path.position(at: peak - 0.4)
+            let after = path.position(at: peak + 0.4)
+            let incomingTravel = atPeak.x - before.x
+            let descendingTravel = after.x - atPeak.x
+            #expect(after.y < atPeak.y)
+            #expect(descendingTravel > incomingTravel * 0.75)
+            #expect(descendingTravel < incomingTravel)
+        }
+    }
+
     @Test func launchesFromNozzleThenRisesAndFalls() {
         let path = ConfettiTrajectory(origin: CGPoint(x: 16, y: 0), velocity: CGVector(dx: 1800, dy: 1200),
                                      gravity: 1000, horizontalDrag: 2.8)

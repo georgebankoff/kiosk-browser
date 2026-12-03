@@ -10,6 +10,7 @@ final class ConfettiController: NSObject {
     func celebrate() {
         stop()
         let reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        guard !reduceMotion else { return }
         let startTime = ProcessInfo.processInfo.systemUptime
         for screen in NSScreen.screens {
             let window = NSWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -84,13 +85,15 @@ private final class ConfettiView: NSView {
             // velocities makes each stream fan out naturally as it travels.
             let cannons: [(CGPoint, CGFloat, ClosedRange<CGFloat>)] = [
                 (CGPoint(x: 16, y: -8), 0.40, 1.15...1.45),
-                (CGPoint(x: width * .random(in: 0.28...0.38), y: -8), 0.38, 1.15...1.45),
-                (CGPoint(x: width * .random(in: 0.62...0.72), y: -8), 0.62, 1.15...1.45),
+                (CGPoint(x: width * .random(in: 0.28...0.38), y: -8), 0.22, 1.15...1.45),
+                (CGPoint(x: width * .random(in: 0.62...0.72), y: -8), 0.78, 1.15...1.45),
                 (CGPoint(x: width - 16, y: -8), 0.60, 1.15...1.45),
                 (CGPoint(x: -8, y: height * .random(in: 0.25...0.39)), 0.36, 0.85...1.15),
                 (CGPoint(x: width + 8, y: height * .random(in: 0.25...0.39)), 0.64, 0.85...1.15)
             ]
             for (nozzle, aim, upwardRange) in cannons {
+                let fromSideEdge = nozzle.x < 0 || nozzle.x > width
+                let cannonDrag = fromSideEdge ? ConfettiTrajectory.sideCannonHorizontalDrag : drag
                 let delay = Double.random(in: 0...0.18)
                 let phase = CGFloat.random(in: 0...(.pi * 2))
                 let aimOffset = Self.bellSample() * 0.025
@@ -100,24 +103,20 @@ private final class ConfettiView: NSView {
                     let birth = delay + burstDuration * pow(Double.random(in: 0...1), 1.7)
                     let origin = CGPoint(x: nozzle.x + .random(in: -8...8), y: nozzle.y + .random(in: -5...5))
                     let lift = (upwardRange.lowerBound + upwardRange.upperBound) / 2
-                    let verticalSpeed = height * lift * exp(Self.bellSample() * 0.12)
+                    let verticalSpeed = height * lift * exp(Self.bellSample() * 0.18)
                     let particleGravity = gravity * .random(in: 0.84...1.16)
-                    let particleDrag = drag * .random(in: 0.8...1.2)
+                    let particleDrag = cannonDrag * .random(in: 0.8...1.2)
                     let peakTime = verticalSpeed / particleGravity
                     let waveringAim = sin(CGFloat(birth) * 5 + phase) * 0.035
-                    let targetX = width * (aim + aimOffset + waveringAim + Self.bellSample() * 0.11)
+                    let spreadAim = aim + aimOffset + waveringAim + Self.bellSample() * 0.20
+                    // Fan across the display; soft bounds avoid wasting particles
+                    // offscreen or collecting them against a hard rectangular edge.
+                    let targetX = width * (0.5 + 0.49 * tanh((spreadAim - 0.5) / 0.49))
                     let horizontalSpeed = (targetX - origin.x) * particleDrag / -expm1(-particleDrag * peakTime)
                     addParticle(origin: origin, velocity: CGVector(dx: horizontalSpeed, dy: verticalSpeed),
                                 gravity: particleGravity, drag: particleDrag, birth: birth, reduceMotion: false)
                 }
             }
-        }
-        // Keep the overhead shower, with no directional bias or sideways wind.
-        for _ in 0..<(reduceMotion ? 80 : 360) {
-            addParticle(origin: CGPoint(x: .random(in: 0...width), y: height + 12),
-                        velocity: CGVector(dx: reduceMotion ? 0 : .random(in: -12...12), dy: -height * .random(in: 0.07...0.18)),
-                        gravity: (reduceMotion ? height * 0.25 : gravity * 0.45) * .random(in: 0.8...1.2),
-                        drag: drag, birth: .random(in: 0...burstDuration), reduceMotion: reduceMotion)
         }
     }
 
@@ -155,7 +154,7 @@ private final class ConfettiView: NSView {
             position.y += particle.sway * 0.3 * sin(flutterPhase * 0.7) * -expm1(-age * 2)
             guard bounds.insetBy(dx: -24, dy: -24).contains(position) else { continue }
             context.saveGState()
-            context.setAlpha(min(1, (particle.lifetime - age) / 0.8))
+            context.setAlpha(particle.trajectory.fallingOpacity(at: age))
             context.translateBy(x: position.x, y: position.y)
             context.rotate(by: particle.rotation + particle.spin * age + sin(flutterPhase) * 0.35)
             // Rotation and a changing projected width give the paper a gentle flutter.
